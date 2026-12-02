@@ -592,15 +592,17 @@ lesion_icc
 
 ```{r}
 fit1 <- glmer(
-  score1 ~ Lesion * (Sex + Age + charlson_score) +
+  score1 ~ Lesion * (Sex + Age) +
     Position +
     (1 | Patient_id),
   data = dat_final,
   family = binomial(link = "logit"),
-  control = glmerControl(optimizer = "bobyqa")
+  control = glmerControl(
+    optimizer = "bobyqa",
+    optCtrl = list(maxfun = 200000)
+  )
 )
 ```
-
 
 ```{r}
 isSingular(fit1)
@@ -609,6 +611,32 @@ isSingular(fit1)
 ```{r}
 summary(fit1)
 ```
+
+##### Fit 1 Model diagnosis
+
+###### IsSingular
+
+```{r}
+isSingular(fit1)
+```
+
+###### Check convergence
+
+```{r}
+fit1@optinfo$conv
+fit1@optinfo$optimizer
+fit1@optinfo$feval
+fit1@optinfo$warnings
+```
+
+###### Compare optimizers
+
+```{r}
+af <- allFit(fit1)
+
+summary(af)
+```
+
 
 ##### fit1 age
 
@@ -861,33 +889,5 @@ summary(
 )
 ```
 
-### fit 2
 
-```{r}
-fit2 <- glmer(
-  score1 ~ Lesion * (Sex + Age) +
-    Position +
-    (1 | Patient_id),
-  data = dat_final,
-  family = binomial(link = "logit"),
-  control = glmerControl(optimizer = "bobyqa")
-)
-```
-
-```{r}
-isSingular(fit2)
-
-# Convergence warnings
-fit2@optinfo$conv$lme4$messages
-
-# Optimizer information
-fit2@optinfo$optimizer
-
-# Check whether the Hessian is positive definite
-fit2@optinfo$conv
-```
-
-```{r}
-summary(fit2)
-```
 
