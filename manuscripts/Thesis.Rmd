@@ -10,12 +10,12 @@ editor_options:
   chunk_output_type: inline
 ---
 
+
 ## 1 Setup
 
-### 1.1 knitr
 
 ```{r setup, include=FALSE}
-# knitr setup
+### 1.1 knitr
 knitr::opts_chunk$set(
   echo = FALSE, # hide R source code from the final document, but run it
   eval = TRUE, # Actually execute the code
@@ -30,16 +30,15 @@ knitr::opts_chunk$set(
 )
 ```
 
-### 1.2 Arguments
 
-```{r arguments}
-# Numeric digits to dicimal 3. 
+```{r system arguments}
+### 1.2 Arguments
 options(digits = 3)
 ```
 
-### 1.3 Packages
 
 ```{r packages}
+### 1.3 Packages
 library(tidyverse)
 library(readxl)
 library(tidyr)
@@ -59,26 +58,28 @@ library(comorbidity)
 library(here)
 ```
 
-### 1.4 Themes
 
 ```{r ggplot theme set}
+### 1.4 Themes
 theme_set(
   theme_minimal(base_size = 14)
 )
 ```
 
-### 1.5 Path
 
 ```{r define path}
+### 1.5 Path
 # data, utils, images path
 data_path  <- here::here("data")
+
 utils_path <- here::here("utils")
+
 image_path <- here::here("images")
 ```
 
-### 1.6 Utility functions
 
 ```{r source utility function}
+### 1.6 Utility functions
 # Calculate ICC on the total DPAS score
 source(here("utils", "calculate_total_icc.R"))
 
@@ -95,18 +96,19 @@ source(here("utils", "majority_vote.R"))
 source(here("utils", "plot_score_sex_position_lesion.R"))
 ```
 
+
 ## 2 Import and clean data
 
-### 2.1 patient id info
 
 ```{r read pt info}
+### 2.1 patient id info
 # pt_id_0: raw patient info
 pt_id_0 <- read_excel(here("data", "皮肤科48例信息1.xls"))
 ```
 
-#### 2.1.1 Column names to English
 
 ```{r change pt info to Eng}
+#### 2.1.1 Column names to English
 # pt_id_1_colname: Change column names to English
 pt_id_1_colname <- pt_id_0 |>
   rename(
@@ -119,9 +121,9 @@ pt_id_1_colname <- pt_id_0 |>
   )
 ```
 
-#### 2.1.2 Column re-value
 
 ```{r revalue pt info sex value}
+#### 2.1.2 Column re-value
 # pt_id_2_colvalue: revalue column values
 pt_id_2_colvalue <- pt_id_1_colname |>
   mutate(Sex = case_when(
@@ -130,9 +132,9 @@ pt_id_2_colvalue <- pt_id_1_colname |>
   ))
 ```
 
-#### 2.1.3 Column type
 
 ```{r pt info column type}
+#### 2.1.3 Column type
 # pt_id_3_coltype: Column types
 pt_id_3_coltype <- pt_id_2_colvalue |>
   mutate(
@@ -145,40 +147,41 @@ pt_id_3_coltype <- pt_id_2_colvalue |>
   )
 ```
 
+
 ### 2.2 Import HIS and calculate comorbidity: CCI and Elixhauser
 
-#### 2.2.1 Read icd10_chn
 
 ```{r Read the ICD10_CHN}
+#### 2.2.1 Read icd10_chn
 icd10_chn <- read_excel("~/DPAS Reproducibility/data/ICD10_CHN.xlsx")
 ```
 
-#### 2.2.2 Extract IPD HIS
 
 ```{r extract IPD his info}
+#### 2.2.2 Extract IPD HIS
 # extract IPD his comorbidity
 ipd_his <- extract_his(file_name = "IPD_HIS.xlsx", source = "ipd")
 ```
 
-#### 2.2.3 Extract OPD HIS
 
 ```{r extract opd his info}
+#### 2.2.3 Extract OPD HIS
 # extract opd his comorbidity
 opd_his <- extract_his(file_name = "OPD_HIS.xlsx", source = "opd")
 ```
 
-#### 2.2.4 Combine OPD and IPD HIS
 
 ```{r his info combine}
+#### 2.2.4 Combine OPD and IPD HIS
 # combine ipd and opd
 his <- rbind(ipd_his, opd_his)
 ```
 
+
+```{r calculate charlson comorbidity index}
 #### 2.2.5 Calculate comorbidity index
 
 ##### 2.2.5.1 Charlson Comorbidity Index (CCI)
-
-```{r calculate charlson comorbidity index}
 # charlson
 charlson <- comorbidity(
   x = his,
@@ -207,9 +210,8 @@ charlson_score <- charlson_score |>
 ```
 
 
-##### 2.2.5.2 Elixhauser Comorbodity Index
-
 ```{r elixhauser comorbidity index}
+##### 2.2.5.2 Elixhauser Comorbodity Index
 # elixhauser
 elixhauser <- comorbidity(
   x = his,
@@ -233,7 +235,9 @@ elixhauser_score <- data.frame(
 )
 ```
 
+
 ### 2.3 Import DPAS48
+
 
 ```{r data import}
 # Read the DPAS48, 48 patients DPAS by 4 raters
@@ -242,7 +246,9 @@ dpas_0 <- read_excel(
 )
 ```
 
+
 #### 2.3.1 Column names to English
+
 
 ```{r}
 # Step 1. Rename columns to English
@@ -285,7 +291,9 @@ dpas_1_colname <- dpas_0 |>
   )
 ```
 
+
 #### 2.3.2 Column re-valuePatient_id as character
+
 
 ```{r}
 # Step 2. column `患者` as character
@@ -293,7 +301,9 @@ dpas_2_colvalue <- dpas_1_colname |>
   mutate(Patient_id = as.character(Patient_id))
 ```
 
+
 #### 2.3.3 Long format
+
 
 ```{r convert to long format}
 # Long format
@@ -318,7 +328,9 @@ dpas_3_long <- dpas_2_colvalue |>
   )
 ```
 
+
 #### 2.3.4 Lesion id to lesion names in Chinese
+
 
 ```{r Step 4: Lesion id to lesion names in Chinese}
 dpas_4_lesionCHN <- dpas_3_long |>
@@ -337,10 +349,11 @@ dpas_4_lesionCHN <- dpas_3_long |>
   ))
 ```
 
+
 #### 2.3.5 Position to CHN names
 
-```{r Step 5: four position in English}
 
+```{r Step 5: four position in English}
 # Revalue the 4 positions
 dpas_5_positionCHN <- dpas_4_lesionCHN |>
   mutate(Position = case_when(
@@ -351,7 +364,9 @@ dpas_5_positionCHN <- dpas_4_lesionCHN |>
   ))
 ```
 
+
 #### 2.3.6 Column type
+
 
 ```{r}
 dpas_6_coltype <- dpas_5_positionCHN |>
@@ -362,7 +377,9 @@ dpas_6_coltype <- dpas_5_positionCHN |>
   )
 ```
 
+
 ##### 2.3.6.1 Create dataset for total score ICC
+
 
 ```{r}
 # Calculate the total score of each patients by each rater
@@ -381,7 +398,9 @@ dat_total_icc <- dat_total_icc |>
   select(starts_with("Rater_"))
 ```
 
+
 ##### 2.3.6.2 Create dataset for lesion score ICC
+
 
 ```{r}
 dat_lesion_icc <- dpas_6_coltype |>
@@ -396,13 +415,17 @@ dat_lesion_icc <- dpas_6_coltype |>
 
 ##### Majority vote function
 
+
 ```{r}
 dpas_7_majorvote <- majority_vote(dpas_6_coltype)
 ```
 
+
 ## 3. Data joining
 
+
 ### 3.1 leftJoin pt_id_3_coltype with charlson index
+
 
 ```{r}
 # join patient info in pt_id_3_coltype
@@ -412,14 +435,18 @@ dat_0_charlson <- pt_id_3_coltype |>
   left_join(charlson_score, by = join_by("id_number"))
 ```
 
+
 ### 3.2 left join dat_0 with dpas_6_coltype
+
 
 ```{r}
 dat_1_dpas <- dat_0_charlson |>
   left_join(dpas_7_majorvote, by = join_by("Patient_id"))
 ```
 
+
 ### 3.3 Remove patients opd_id and id_number
+
 
 ```{r}
 dat_2_dpas <- dat_1_dpas |>
@@ -446,6 +473,7 @@ dat_final <- dat_2_dpas
 ## 结果
 
 ### 1. 患者基线：
+
 
 ```{r Table 1}
 # Calculate Table 1
@@ -588,11 +616,11 @@ lesion_icc
 
 ### 5. 混合效应逻辑回归
 
-#### fit1
+#### fit1: one vote, lesion interacted with sex, age and cci strata, position, patient as random effect
 
 ```{r}
 fit1 <- glmer(
-  score1 ~ Lesion * (Sex + Age) +
+  score1 ~ Lesion * (Sex + Age + cci_strata) +
     Position +
     (1 | Patient_id),
   data = dat_final,
@@ -602,14 +630,6 @@ fit1 <- glmer(
     optCtrl = list(maxfun = 200000)
   )
 )
-```
-
-```{r}
-isSingular(fit1)
-```
-
-```{r}
-summary(fit1)
 ```
 
 ##### Fit 1 Model diagnosis
@@ -637,6 +657,11 @@ af <- allFit(fit1)
 summary(af)
 ```
 
+###### Fit 1 summary
+
+```{r}
+summary(fit1)
+```
 
 ##### fit1 age
 
@@ -721,7 +746,6 @@ ggplot(
   theme_classic(base_size = 12) +
   theme(
     text = element_text(
-      family = "STFangsong",
       face = "bold"
     ),
     legend.position = "top",
@@ -863,7 +887,6 @@ ggplot(
   theme_classic(base_size = 12) +
   theme(
     text = element_text(
-      family = "STFangsong",
       face = "bold"
     ),
     legend.position = "top",
@@ -876,17 +899,111 @@ ggplot(
 
 ```{r}
 # Estimate the Elixhauser slope for each lesion type
-cci_effect <- emtrends(
+# Estimated probabilities by sex and lesion
+# 1. Estimated probabilities by CCI strata and lesion
+cci_effect <- emmeans(
   fit1,
-  ~Lesion,
-  var = "charlson_score"
-)
+  ~ cci_strata | Lesion,
+  type = "response"
+) |>
+  as.data.frame()
 
-# Test whether the CCI slope differs from zero
-summary(
+# 2. Pairwise comparisons of CCI strata within each lesion
+cci_p <- emmeans(
+  fit1,
+  ~ cci_strata | Lesion
+) |>
+  pairs(adjust = "holm") |>
+  summary(infer = TRUE) |>
+  as.data.frame() |>
+  mutate(
+    p_label = case_when(
+      p.value < 0.001 ~ "p < 0.001",
+      TRUE ~ paste0(
+        "p = ",
+        format.pval(p.value, digits = 2, eps = 0.001)
+      )
+    )
+  )
+
+# 3. Order lesions by mean estimated probability
+metric_order <- cci_effect |>
+  group_by(Lesion) |>
+  summarise(
+    mean_prob = mean(prob),
+    .groups = "drop"
+  ) |>
+  arrange(desc(mean_prob)) |>
+  pull(Lesion)
+
+# Reverse factor levels so highest prevalence appears at the top
+cci_effect <- cci_effect |>
+  mutate(
+    Lesion = factor(
+      Lesion,
+      levels = rev(metric_order)
+    )
+  )
+
+# 4. Plot estimated probabilities and 95% CIs
+ggplot(
   cci_effect,
-  infer = c(TRUE, TRUE)
-)
+  aes(
+    x = prob,
+    y = Lesion,
+    color = cci_strata,
+    shape = cci_strata
+  )
+) +
+  geom_errorbar(
+    aes(
+      xmin = asymp.LCL,
+      xmax = asymp.UCL
+    ),
+    orientation = "y",
+    position = position_dodge(width = 0.6),
+    height = 0.15,
+    linewidth = 0.4
+  ) +
+  geom_point(
+    position = position_dodge(width = 0.6),
+    size = 3
+  ) +
+  geom_hline(
+    yintercept = seq(
+      1.5,
+      nlevels(cci_effect$Lesion) - 0.5,
+      by = 1
+    ),
+    color = "grey90",
+    linewidth = 0.3,
+    linetype = "dashed"
+  ) +
+  scale_x_continuous(
+    labels = percent_format(accuracy = 1),
+    limits = c(0, 0.90),
+    expand = expansion(mult = c(0.02, 0.02))
+  ) +
+  scale_color_manual(
+    values = c(
+      "#F6BDC3",
+      "#A653A7",
+      "#4C78A8"
+    )
+  ) +
+  labs(
+    x = "发生率",
+    y = "DPAS光老化类型",
+    color = "CCI分层",
+    shape = "CCI分层"
+  ) +
+  theme_classic(base_size = 12) +
+  theme(
+    text = element_text(face = "bold"),
+    legend.position = "top",
+    axis.line.y = element_blank(),
+    axis.ticks.y = element_blank()
+  )
 ```
 
 
