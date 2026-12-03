@@ -402,10 +402,9 @@ dat_final <- dat_final |>
 
 ## 结果
 
-### 1. 患者基线：
+### 1. Table 1
 
-
-```{r Table 1}
+```{r Table 1 }
 # Calculate Table 1
 table1_df <- dat_final |>
   select(Patient_id, Sex, Age, cci_strata) |>
@@ -545,7 +544,7 @@ lesion_icc
 
 ##### fit1 bobyqa optimizer
 
-```{r}
+```{r }
 fit1 <- glmer(
   score1 ~ Lesion * (Sex + Age) +
     Position +
@@ -560,7 +559,6 @@ fit1 <- glmer(
 
 
 ###### IsSingular
-
 
 ```{r}
 isSingular(fit1)
