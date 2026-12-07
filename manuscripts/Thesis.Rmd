@@ -41,7 +41,6 @@ options(digits = 3)
 ### 1.3 Packages
 library(tidyverse)
 library(readxl)
-library(tidyr)
 library(psych) # Calculate intraclass correlation coefficient, ICC
 library(colorspace)
 library(showtext)
@@ -117,21 +116,31 @@ pt_id_1_colname <- pt_id_0 |>
 
 #### 2.1.2 revalue pt info sex value
 pt_id_2_colvalue <- pt_id_1_colname |>
-  mutate(Sex = case_when(
-    Sex == "男" ~ "Male",
-    Sex == "女" ~ "Female"
-  ))
+  mutate(
+    Sex = recode(
+      Sex,
+      "男" = "Male",
+      "女" = "Female"
+    )
+  )
 
 #### 2.1.3 Column type
 pt_id_3_coltype <- pt_id_2_colvalue |>
   mutate(
     Patient_id = as.character(Patient_id),
     Name = as.character(Name),
-    Sex = as.factor(Sex),
+    Sex = factor(Sex, levels = c("Female", "Male")),
     Age = as.numeric(Age),
     id_number = as.character(id_number),
     OPD_id = as.character(OPD_id)
   )
+
+# Data integrity check
+stopifnot(
+  !anyDuplicated(pt_id_3_coltype$Patient_id),
+  !anyNA(pt_id_3_coltype$Patient_id),
+  all(pt_id_3_coltype$Sex %in% c("Female", "Male"))
+)
 ```
 
 
@@ -139,7 +148,9 @@ pt_id_3_coltype <- pt_id_2_colvalue |>
 ```{r Read the ICD10_CHN}
 ### 2.2 Import HIS and calculate comorbidity: CCI and Elixhauser
 #### 2.2.1 Read icd10_chn
-icd10_chn <- read_excel("~/DPAS Reproducibility/data/ICD10_CHN.xlsx")
+icd10_chn <- read_excel(
+  here("data", "ICD10_CHN.xlsx")
+)
 
 #### 2.2.2 Extract IPD HIS
 # extract IPD his comorbidity
@@ -150,8 +161,7 @@ ipd_his <- extract_his(file_name = "IPD_HIS.xlsx", source = "ipd")
 opd_his <- extract_his(file_name = "OPD_HIS.xlsx", source = "opd")
 
 #### 2.2.4 Combine OPD and IPD HIS
-# combine ipd and opd
-his <- rbind(ipd_his, opd_his)
+his <- bind_rows(ipd_his, opd_his)
 ```
 
 
@@ -175,13 +185,18 @@ charlson_score <- data.frame(
   charlson_score = charlson_score
 )
 
-# Charlson index strata
+# Charlson index strata with factor ordering
 charlson_score <- charlson_score |>
   mutate(
     cci_strata = case_when(
       charlson_score <= 1 ~ "≤1",
       charlson_score <= 3 ~ "2-3",
-      charlson_score > 3 ~ ">3"
+      charlson_score > 3 ~ ">3",
+      TRUE ~ NA_character_
+    ),
+    cci_strata = factor(
+      cci_strata,
+      levels = c("≤1", "2-3", ">3")
     )
   )
 
@@ -203,8 +218,8 @@ elixhauser_score <- score(
 )
 
 # Inspect the results
-elixhauser_score <- data.frame(
-  Patient_id = elixhauser$id_number,
+elixhauser_score <- tibble(
+  id_number = elixhauser$id_number,
   elixhauser_score = elixhauser_score
 )
 ```
@@ -268,7 +283,7 @@ dpas_2_colvalue <- dpas_1_colname |>
 dpas_3_long <- dpas_2_colvalue |>
   pivot_longer(
     # columns to be converted to long format
-    cols = 3:ncol(dpas_2_colvalue),
+    cols = -c(Patient_id, Rater),
     names_to = "Position_Lesion",
     values_to = "Score"
   ) |>
@@ -285,38 +300,55 @@ dpas_3_long <- dpas_2_colvalue |>
     convert = TRUE
   )
 
+# Define lesions
+lesion_labels <- c(
+  "1" = "皮肤暗黄",
+  "2" = "黄色丘疹",
+  "3" = "皮肤萎缩",
+  "4" = "痣",
+  "5" = "色素沉着斑",
+  "6" = "毛细血管扩张",
+  "7" = "脂溢性角化",
+  "8" = "老年性粉刺",
+  "9" = "深层皱纹",
+  "10" = "浅表皱纹",
+  "11" = "网状皱纹"
+)
+
+# Define positions
+position_labels <- c(
+  "Chin" = "下颌",
+  "Forehead" = "前额",
+  "Left_cheek" = "左颧骨",
+  "Right_cheek" = "右颧骨"
+)
+
 #### 2.3.4 Lesion id to lesion names in Chinese
 dpas_4_lesionCHN <- dpas_3_long |>
-  mutate(Lesion = case_when(
-    Lesion == "1" ~ "皮肤暗黄",
-    Lesion == "2" ~ "黄色丘疹",
-    Lesion == "3" ~ "皮肤萎缩",
-    Lesion == "4" ~ "痣",
-    Lesion == "5" ~ "色素沉着斑",
-    Lesion == "6" ~ "毛细血管扩张",
-    Lesion == "7" ~ "脂溢性角化",
-    Lesion == "8" ~ "老年性粉刺",
-    Lesion == "9" ~ "深层皱纹",
-    Lesion == "10" ~ "浅表皱纹",
-    Lesion == "11" ~ "网状皱纹"
-  ))
+  mutate(
+    Lesion = recode(as.character(Lesion), !!!lesion_labels)
+  )
 
 #### 2.3.5 Position to CHN names
 # Revalue the 4 positions
 dpas_5_positionCHN <- dpas_4_lesionCHN |>
-  mutate(Position = case_when(
-    Position == "Chin" ~ "下颌",
-    Position == "Forehead" ~ "前额",
-    Position == "Left_cheek" ~ "左颧骨",
-    Position == "Right_cheek" ~ "右颧骨"
-  ))
+  mutate(
+    Position = recode(as.character(Position), !!!position_labels)
+  )
 
 #### 2.3.6 Column type
 dpas_6_coltype <- dpas_5_positionCHN |>
   mutate(
-    Rater = as.factor(Rater),
-    Position = as.factor(Position),
-    Lesion = as.factor(Lesion)
+    Rater = factor(Rater),
+    Position = factor(
+      Position,
+      levels = c("前额", "左颧骨", "右颧骨", "下颌")
+    ),
+    Lesion = factor(
+      Lesion,
+      levels = unname(lesion_labels)
+    ),
+    Score = as.numeric(Score)
   )
 
 ##### 2.3.6.1 Create dataset for total score ICC
@@ -354,12 +386,6 @@ dat_lesion_score_icc <- dpas_6_coltype |>
 ##### 2.3.6.3 Majority vote function
 dpas_7_majorvote <- majority_vote(dpas_6_coltype)
 ```
-
-
-
-
-
-
 
 
 ```{r}
@@ -533,7 +559,7 @@ total_icc
 ### 4. DPAS分项皮损的评估ICC重现性
 
 ```{r}
-lesion_icc <- calculate_lesion_icc(dat_lesion_icc)
+lesion_icc <- calculate_lesion_icc(dat_lesion_score_icc)
 
 lesion_icc
 ```
