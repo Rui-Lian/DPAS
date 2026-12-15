@@ -13,7 +13,6 @@ editor_options:
 
 ## 1 Setup
 
-
 ```{r setup, include=FALSE}
 ### 1.1 knitr
 knitr::opts_chunk$set(
@@ -77,22 +76,15 @@ image_path <- here::here("images")
 ```
 
 
-```{r source utility function}
+```{r}
 ### 1.6 Utility functions
-# Calculate ICC on the total DPAS score
-source(here("utils", "calculate_total_icc.R"))
+utils_files <- list.files(
+  here("utils"),
+  pattern = "\\.R$",
+  full.names = TRUE
+)
 
-# Calculate ICC on each lesion
-source(here("utils", "calculate_lesion_icc.R"))
-
-# Extract HIS comorbidity information
-source(here("utils", "extract_his.R"))
-
-# Majority vote
-source(here("utils", "majority_vote.R"))
-
-# Plot scores by sex, position, and lesion
-source(here("utils", "plot_score_sex_position_lesion.R"))
+purrr::walk(utils_files, source)
 ```
 
 
@@ -144,7 +136,6 @@ stopifnot(
 ```
 
 
-
 ```{r Read the ICD10_CHN}
 ### 2.2 Import HIS and calculate comorbidity: CCI and Elixhauser
 #### 2.2.1 Read icd10_chn
@@ -163,7 +154,6 @@ opd_his <- extract_his(file_name = "OPD_HIS.xlsx", source = "opd")
 #### 2.2.4 Combine OPD and IPD HIS
 his <- bind_rows(ipd_his, opd_his)
 ```
-
 
 
 ```{r calculate charlson comorbidity index}
@@ -225,8 +215,7 @@ elixhauser_score <- tibble(
 ```
 
 
-
-```{r data import}
+```{r DPAS data import}
 ### 2.3 Import DPAS48
 # Read the DPAS48, 48 patients DPAS by 4 raters
 dpas_0 <- read_excel(
@@ -358,14 +347,14 @@ dat_total_icc <- dpas_6_coltype |>
   summarise(Total = sum(Score, na.rm = TRUE)) |>
   ungroup()
 
-# Pivotal wider to accommodate the function
-dat_total_icc <- dat_total_icc |>
-  pivot_wider(
-    names_from = Rater,
-    values_from = Total,
-    names_prefix = "Rater_"
-  ) |>
-  select(starts_with("Rater_"))
+# Pivotal wider to accommodate the ICC function
+# dat_total_icc <- dat_total_icc |>
+#   pivot_wider(
+#     names_from = Rater,
+#     values_from = Total,
+#     names_prefix = "Rater_"
+#   ) |>
+#   select(starts_with("Rater_"))
 
 ##### 2.3.6.2 Create dataset for total score of each patient by each rater
 dat_total_score_icc <- dpas_6_coltype |>
@@ -388,7 +377,7 @@ dpas_7_majorvote <- majority_vote(dpas_6_coltype)
 ```
 
 
-```{r}
+```{r Data joining}
 ## 3. Data joining
 ### 3.1 leftJoin pt_id_3_coltype with charlson index
 # join patient info in pt_id_3_coltype
@@ -612,240 +601,21 @@ summary(af)
 ```{r}
 summary(fit1)
 ```
-
-##### fit1 age
-
-```{r}
-# Estimate age slope for each lesion
-age_effect <- emtrends(
-  fit1,
-  ~Lesion,
-  var = "Age"
-) |>
-  summary(infer = c(TRUE, TRUE)) |>
-  as.data.frame()
-
-# Identify confidence interval columns
-lower_col <- intersect(
-  c("lower.CL", "asymp.LCL"),
-  names(age_effect)
-)[1]
-
-upper_col <- intersect(
-  c("upper.CL", "asymp.UCL"),
-  names(age_effect)
-)[1]
-
-# Check confidence interval columns
-if (is.na(lower_col) || is.na(upper_col)) {
-  stop("Confidence interval columns not found. Check names(age_effect).")
-}
-
-# Order lesions by age-associated slope: highest to lowest
-age_order <- age_effect |>
-  dplyr::arrange(dplyr::desc(Age.trend)) |>
-  dplyr::pull(Lesion)
-
-age_effect <- age_effect |>
-  dplyr::mutate(
-    Lesion = factor(Lesion, levels = rev(age_order)),
-    significance = dplyr::if_else(
-      p.value < 0.05,
-      "P < 0.05",
-      "P ≥ 0.05"
-    )
-  )
-
-# Forest plot
-ggplot(
-  age_effect,
-  aes(
-    x = Age.trend,
-    y = Lesion,
-    color = significance
-  )
-) +
-  geom_vline(
-    xintercept = 0,
-    color = "grey60",
-    linetype = "dashed",
-    linewidth = 0.5
-  ) +
-  geom_errorbar(
-    aes(
-      xmin = .data[[lower_col]],
-      xmax = .data[[upper_col]]
-    ),
-    orientation = "y",
-    width = 0.15,
-    linewidth = 0.5
-  ) +
-  geom_point(size = 3) +
-  coord_cartesian(xlim = c(-0.15, 0.15)) +
-  scale_color_manual(
-    values = c(
-      "P < 0.05" = "#A653A7",
-      "P ≥ 0.05" = "grey60"
-    )
-  ) +
-  labs(
-    x = "Age-associated slope (log odds per year)",
-    y = "DPAS光老化类型",
-    color = NULL
-  ) +
-  theme_classic(base_size = 12) +
-  theme(
-    text = element_text(
-      face = "bold"
-    ),
-    legend.position = "top",
-    axis.line.y = element_blank(),
-    axis.ticks.y = element_blank()
-  )
-```
-
-#####fit 1 sex
+###### Age effect
 
 ```{r}
-# Estimate diabetes effects separately for each lesion
-sex_effect <- emmeans(
-  fit1,
-  ~ Sex | Lesion
-)
 
-# Compare diabetes = 1 with diabetes = 0 within each lesion
-sex_or <- pairs(
-  sex_effect,
-  reverse = TRUE
-)
+# Age
+age_effect <- get_age_effect(fit1)
 
-# Report odds ratios, 95% CIs, and P values
-summary(
-  sex_effect,
-  type = "response",
-  infer = c(TRUE, TRUE),
-  adjust = "holm"
-)
+plot_age_effect(age_effect)
 ```
 
 
 ```{r}
-# Estimated probabilities by sex and lesion
-sex_effect <- emmeans(
-  fit1,
-  ~ Sex | Lesion,
-  type = "response"
-) |>
-  as.data.frame()
+# Sex
+sex_effect <- get_sex_effect(fit1)
 
-# Sex comparison within each lesion
-sex_p <- emmeans(
-  fit1,
-  ~ Sex | Lesion
-) |>
-  pairs() |>
-  summary(infer = TRUE) |>
-  as.data.frame() |>
-  dplyr::mutate(
-    p_label = dplyr::case_when(
-      p.value < 0.001 ~ "p < 0.001",
-      TRUE ~ paste0(
-        "p = ",
-        format.pval(p.value, digits = 2, eps = 0.001)
-      )
-    )
-  ) |>
-  dplyr::select(Lesion, p_label)
-
-# Order lesions by mean probability: highest to lowest
-metric_order <- sex_effect |>
-  dplyr::group_by(Lesion) |>
-  dplyr::summarise(
-    mean_prob = mean(prob),
-    .groups = "drop"
-  ) |>
-  dplyr::arrange(dplyr::desc(mean_prob)) |>
-  dplyr::pull(Lesion)
-
-# Reverse factor levels so highest incidence appears at the top
-sex_effect <- sex_effect |>
-  dplyr::mutate(
-    Lesion = factor(Lesion, levels = rev(metric_order))
-  )
-
-sex_p <- sex_p |>
-  dplyr::mutate(
-    Lesion = factor(Lesion, levels = rev(metric_order))
-  )
-
-# Plot
-ggplot(
-  sex_effect,
-  aes(x = prob, y = Lesion, color = Sex)
-) +
-  geom_errorbar(
-    aes(
-      xmin = asymp.LCL,
-      xmax = asymp.UCL
-    ),
-    orientation = "y",
-    position = position_dodge(width = 0.5),
-    height = 0.15,
-    linewidth = 0.4
-  ) +
-  geom_point(
-    aes(shape = Sex),
-    position = position_dodge(width = 0.5),
-    size = 3
-  ) +
-  geom_hline(
-    yintercept = seq(
-      1.5,
-      nlevels(sex_effect$Lesion) - 0.5,
-      by = 1
-    ),
-    color = "grey90",
-    linewidth = 0.3,
-    linetype = "dashed"
-  ) +
-  geom_text(
-    data = sex_p,
-    aes(
-      x = 0.78,
-      y = Lesion,
-      label = p_label
-    ),
-    inherit.aes = FALSE,
-    hjust = 0,
-    color = "black",
-    size = 3.2
-  ) +
-  scale_x_continuous(
-    labels = scales::percent_format(accuracy = 1),
-    limits = c(0, 0.90),
-    expand = expansion(mult = c(0.02, 0.02))
-  ) +
-  scale_color_manual(
-    values = c("#F6BDC3", "#A653A7")
-  ) +
-  labs(
-    x = "发生率",
-    y = "DPAS光老化类型",
-    color = "性别",
-    shape = "性别"
-  ) +
-  theme_classic(base_size = 12) +
-  theme(
-    text = element_text(
-      face = "bold"
-    ),
-    legend.position = "top",
-    axis.line.y = element_blank(),
-    axis.ticks.y = element_blank()
-  )
+plot_sex_effect(sex_effect)
 ```
-
-
-
-
 
