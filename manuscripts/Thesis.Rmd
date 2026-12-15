@@ -21,7 +21,7 @@ knitr::opts_chunk$set(
   eval = TRUE, # Actually execute the code
   message = FALSE,
   warning = FALSE,
-  cache = TRUE,
+  cache = FALSE,
   include = TRUE,
   results = "markup",
   fig.show = "asis" # All figures placed where they are produced,
